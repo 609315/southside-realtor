@@ -1,67 +1,77 @@
-# Southside Realtors CRM (MVP)
+# Southside Realtors CRM
 
-Monorepo for Phase 1: **Flutter** (field), **React** (admin), **Node.js** API, **PostgreSQL**.
+Production-first monorepo: **PostgreSQL + Node API + React admin (nginx)**. Runtime target is **Docker Compose** with one env file. A **Kubernetes** scaffold lives under `deploy/k8s/` for future use.
 
-## Layout
+The **Flutter** app is a separate client; run it on a device/emulator and point it at the published API URL.
+
+## Run production stack (Docker)
+
+1. Copy and edit secrets:
+
+   ```bash
+   cp deploy/env/prod.env.example deploy/env/prod.env
+   ```
+
+   Keep `DATABASE_URL` in sync with `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`.
+
+2. Start everything from the **repository root**:
+
+   ```bash
+   docker compose -f deploy/compose/docker-compose.prod.yml --env-file deploy/env/prod.env up --build
+   ```
+
+3. URLs (defaults):
+
+   | Endpoint | URL |
+   |----------|-----|
+   | Admin UI (nginx + Vite build) | http://localhost:8080 |
+   | API (direct; Flutter / webhooks) | http://localhost:3000 |
+   | Postgres (host access) | `localhost:5432` |
+
+4. First deploy: set `RUN_SEED=true` in `deploy/env/prod.env` once to create `admin@southside.local` / `ChangeMe!123`, then set `RUN_SEED=false` and recreate containers.
+
+5. Verify:
+
+   ```bash
+   curl -s http://localhost:8080/health
+   curl -s http://localhost:3000/health
+   ```
+
+More detail: [`deploy/README.md`](deploy/README.md).
+
+## Repository layout
 
 | Path | Purpose |
 |------|---------|
-| `apps/mobile_flutter` | Flutter mobile app |
-| `apps/web_dashboard` | Vite + React admin dashboard |
-| `services/api` | REST API |
-| `packages/shared-types` | Shared TypeScript types |
-| `infra` | Docker Compose (Postgres + API + nginx web for test/demo), Railway notes |
-| `docs` | PRD, API contracts, QA checklist |
+| `deploy/compose` | Production `docker-compose.prod.yml` |
+| `deploy/docker` | API + web Dockerfiles and nginx config |
+| `deploy/scripts` | API entrypoint (wait DB, migrate, optional seed, start) |
+| `deploy/env` | `prod.env` (gitignored) + `prod.env.example` |
+| `deploy/k8s` | Kustomize base + `overlays/prod` |
+| `services/api` | REST API source |
+| `apps/web_dashboard` | React admin (built into web image) |
+| `apps/mobile_flutter` | Field app (not containerized in prod stack) |
+| `packages/shared-types` | Shared TS types for API workspace |
+| `docs/` | PRD, API contracts, QA checklist |
 
-## Docker test/demo stack (Postgres + API + web)
-
-From the **repository root**:
+## Kubernetes (optional)
 
 ```bash
-docker compose -f infra/docker-compose.yml --env-file infra/.env.compose.example up --build
+kubectl apply -k deploy/k8s/overlays/prod
 ```
 
-Copy [`infra/.env.compose.example`](infra/.env.compose.example) to `infra/.env.compose` and pass `--env-file infra/.env.compose` when you want custom secrets (do not commit real secrets).
+See [`deploy/k8s/README.md`](deploy/k8s/README.md). Replace image names and secrets before real use.
 
-| URL | Purpose |
-|-----|---------|
-| [http://localhost:8080](http://localhost:8080) | Admin UI (nginx serves the Vite build; `/api` and `/health` proxy to the API) |
-| [http://localhost:3000](http://localhost:3000) | API directly (use for Flutter, curl, Meta webhooks) |
-| `localhost:5432` | Postgres (optional host access) |
+## Local Node (maintainers only)
 
-Default login after seed: `admin@southside.local` / `ChangeMe!123`. Set `RUN_SEED=false` in your env file after the first successful boot if you want to skip seed on restarts.
+Not required for production. To hack API without Docker: install Node 20+, `npm install` at repo root, Postgres running, `npm run migrate` / `npm run dev:api`. Prefer the Docker workflow above for a single source of truth.
 
-Verify: `curl http://localhost:8080/health` and `curl http://localhost:3000/health`.
-
-## Quick start (API + DB, local Node)
-
-1. Install Node 20+.
-2. `cd southside-realtor && npm install`
-3. `cd infra && docker compose up -d` (or use Railway Postgres)
-4. Copy `services/api/.env.example` to `services/api/.env` and set `DATABASE_URL`, `JWT_SECRET`, etc.
-5. `npm run migrate`
-6. `npm run dev:api` — API on `http://localhost:3000`
-
-## Flutter
+## Flutter client
 
 ```bash
 cd apps/mobile_flutter
 flutter pub get
-flutter run
+flutter run --dart-define=API_BASE=http://YOUR_HOST_IP:3000
 ```
 
-(If the folder was scaffolded manually, run `flutter create .` once in that directory if files are missing.)
-
-## Web dashboard
-
-```bash
-cd apps/web_dashboard
-npm install
-npm run dev
-```
-
-Or from repo root: `npm run dev:web` (after `npm install` at root).
-
-## Default dev user
-
-After first migration, seed creates `admin@southside.local` / `ChangeMe!123` (change in production).
+Use your machine LAN IP or tunnel URL so the device can reach the API. See `apps/mobile_flutter/README.md`.

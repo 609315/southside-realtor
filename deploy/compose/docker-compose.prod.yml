@@ -1,0 +1,79 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-southside}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/env/prod.env}
+      POSTGRES_DB: ${POSTGRES_DB:-southside_crm}
+    ports:
+      - "${POSTGRES_PUBLISH_PORT:-5432}:5432"
+    volumes:
+      - southside_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-southside} -d ${POSTGRES_DB:-southside_crm}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  api:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/api.Dockerfile
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in deploy/env/prod.env}
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: ${PORT:-3000}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in deploy/env/prod.env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      META_WEBHOOK_SECRET: ${META_WEBHOOK_SECRET:-meta-shared-secret}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
+      RUN_SEED: ${RUN_SEED:-false}
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: ${POSTGRES_USER:-southside}
+      POSTGRES_DB: ${POSTGRES_DB:-southside_crm}
+      MESSAGING_PROVIDER: ${MESSAGING_PROVIDER:-mock}
+      VOICE_PROVIDER: ${VOICE_PROVIDER:-mock}
+      CAMPAIGN_SEND_DELAY_MS: ${CAMPAIGN_SEND_DELAY_MS:-500}
+    ports:
+      - "${API_PUBLISH_PORT:-3000}:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\"",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/web.Dockerfile
+    ports:
+      - "${WEB_PUBLISH_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://127.0.0.1/health >/dev/null || exit 1",
+        ]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+volumes:
+  southside_pg_data:

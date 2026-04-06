@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: southside
+resources:
+  - ../../base
+secretGenerator:
+  - name: southside-runtime
+    options:
+      disableNameSuffixHash: true
+    literals:
+      - POSTGRES_PASSWORD=southside
+      - DATABASE_URL=postgresql://southside:southside@postgres:5432/southside_crm
+      - JWT_SECRET=change-me-before-real-use
+      - META_WEBHOOK_SECRET=meta-shared-secret
+images:
+  - name: southside-api
+    newName: southside-api
+    newTag: latest
+  - name: southside-web
+    newName: southside-web
+    newTag: latest

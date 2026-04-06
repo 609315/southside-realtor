@@ -7,3 +7,4 @@ build/
 .DS_Store
 packages/shared-types/dist/
 services/api/dist/
+deploy/env/prod.env

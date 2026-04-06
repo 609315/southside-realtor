@@ -1,0 +1,29 @@
+# One-shot migration Job. Set image to match your built API image before applying.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: southside-migrate
+  namespace: southside
+spec:
+  ttlSecondsAfterFinished: 300
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: southside-api:latest
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c", "/wait-and-migrate.sh"]
+          env:
+            - name: POSTGRES_HOST
+              value: postgres
+            - name: POSTGRES_USER
+              value: southside
+            - name: POSTGRES_DB
+              value: southside_crm
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: southside-runtime
+                  key: DATABASE_URL

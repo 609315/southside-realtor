@@ -10,17 +10,17 @@ COPY package.json ./
 COPY packages/shared-types ./packages/shared-types
 COPY services/api ./services/api
 
-# devDependencies include tsx — required for migrate/seed scripts at container start
 RUN npm install
 
 RUN npm run build -w @southside/shared-types \
   && npm run build -w @southside/api
 
-COPY infra/docker-entrypoint-api.sh /docker-entrypoint-api.sh
-RUN chmod +x /docker-entrypoint-api.sh
+COPY deploy/scripts/wait-and-migrate.sh /wait-and-migrate.sh
+COPY deploy/scripts/entrypoint-api.sh /entrypoint-api.sh
+RUN chmod +x /wait-and-migrate.sh /entrypoint-api.sh
 
 ENV NODE_ENV=production
 
 EXPOSE 3000
 
-ENTRYPOINT ["/docker-entrypoint-api.sh"]
+ENTRYPOINT ["/entrypoint-api.sh"]
