@@ -1,0 +1,19 @@
+{
+  "name": "southside-realtor-crm",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "services/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev -w @southside/api",
+    "dev:web": "npm run dev --prefix apps/web_dashboard",
+    "build": "npm run build -w @southside/api -w @southside/shared-types",
+    "migrate": "npm run migrate -w @southside/api",
+    "seed": "npm run seed -w @southside/api",
+    "lint": "npm run lint -w @southside/api"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

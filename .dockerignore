@@ -1,0 +1,14 @@
+node_modules
+**/node_modules
+**/dist
+**/build
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+*.log
+coverage
+.cursor
+**/.DS_Store
+apps/mobile_flutter
